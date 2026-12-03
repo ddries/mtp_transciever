@@ -1,0 +1,19 @@
+# Team C box panel: starts at boot (no login, no SSH) and runs main.py from the GO/STOP button and the
+# mode switch. A systemd *user* service: tools/install-panel.sh installs it without sudo (needs
+# `loginctl enable-linger`, already on for the box users). Logs: ~/teamc-run.log and
+#   journalctl --user -u teamc-panel
+[Unit]
+Description=Team C box panel (GO/STOP button, mode switch, LEDs -> main.py)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/mtp_transciever
+ExecStart=/usr/bin/python3 -u %h/mtp_transciever/panel.py
+# STOP a running transfer cleanly when the service stops (panel.py sends Ctrl+C, waits for NM to save)
+KillSignal=SIGTERM
+TimeoutStopSec=45
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
