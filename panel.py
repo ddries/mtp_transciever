@@ -11,7 +11,7 @@ exactly as by hand, and STOP is the same as Ctrl+C.
   mode switch      ON-OFF-ON        GPIO 23 to GND = NM, GPIO 16 to GND = MRM, centre = SRI (--centre)
   role             config.json      "tx_rx_mode" (C1 tx, C2 rx); --role-switch reads GPIO 27 (to GND = TX)
   activity LED     GPIO 5 (green)   blinks while main.py runs (Tx/Rx); fast flicker while stopping
-  status LED       GPIO 6 (red)     on = ready / last run OK; fast blink = last run failed (see the log)
+  status LED       GPIO 6 (red)     on = ready / last run OK; slow blink = stopped by STOP; fast blink = failed (see the log)
 The Pi's pull-ups are turned on here (gpiozero), so config.txt needs no gpio= line. Everything is written
 to ~/teamc-run.log (main.py's own output too), so the run can be read afterwards or in the board viewer.
 
@@ -180,9 +180,16 @@ class Panel:
             if rc == 0:
                 self.status.on()
                 self.say(f"main.py ended {how} after {took:.1f} s: OK (status LED on)")
+            elif self.stopping:
+                # STOP pressed: QM/SRI/MRM do not catch Ctrl+C, so main.py prints a KeyboardInterrupt traceback
+                # and exits with -2. The user ended it: not an error. NM catches it and returns 0 (OK above).
+                self.status.blink(1.0, 1.0)
+                self.say(f"main.py stopped by STOP after {took:.1f} s (code {rc}; a KeyboardInterrupt traceback "
+                         f"above is Python's normal reaction to Ctrl+C, not a crash): nothing more was saved "
+                         f"(status LED slow blink)")
             else:
                 self.status.blink(0.1, 0.1)
-                self.say(f"main.py ended {how} after {took:.1f} s with code {rc}: FAILED (status LED blinks)")
+                self.say(f"main.py ended {how} after {took:.1f} s with code {rc}: FAILED (status LED fast blink)")
 
     def stop(self) -> None:
         proc = self.proc

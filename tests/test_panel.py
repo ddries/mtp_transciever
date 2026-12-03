@@ -20,6 +20,7 @@ except ImportError:            # the .venv has no gpiozero: panel.py runs on the
 import panel
 
 # Stand-in for main.py: prints its arguments; "--mode nm" runs until Ctrl+C (then exit 0, like NM's STOP),
+# "--mode qm" waits like a receiver with no sender and does not catch Ctrl+C (exit -2, like QM/SRI/MRM),
 # "--mode mrm" fails (exit 1), anything else finishes by itself after 0.3 s.
 FAKE_MAIN = r"""
 import signal, sys, time
@@ -32,6 +33,8 @@ if mode == "nm":
         print("fake main: STOP", flush=True)
         sys.exit(0)
     sys.exit(3)
+if mode == "qm":
+    time.sleep(20)
 sys.exit(1 if mode == "mrm" else 0)
 """
 
@@ -109,8 +112,19 @@ class PanelTest(unittest.TestCase):
     def test_failure_blinks_status(self):
         self.pin(16).drive_low()                                       # MRM: the stand-in fails
         self.press()
-        self.assertTrue(wait_for(lambda: "FAILED (status LED blinks)" in self.log_text()), self.log_text())
+        self.assertTrue(wait_for(lambda: "FAILED (status LED fast blink)" in self.log_text()), self.log_text())
         self.assertIn("with code 1", self.log_text())
+
+    def test_stop_of_a_waiting_receiver_is_not_a_failure(self):
+        self.p.centre = "qm"                                           # waits, does not catch Ctrl+C
+        self.press()
+        self.assertTrue(wait_for(lambda: "fake main --mode qm" in self.log_text()))
+        self.press()                                                   # STOP
+        self.assertTrue(wait_for(lambda: "stopped by STOP" in self.log_text()), self.log_text())
+        text = self.log_text()
+        self.assertIn("code -2", text)
+        self.assertIn("status LED slow blink", text)
+        self.assertNotIn("FAILED", text)
 
     def test_quick_second_press_is_ignored(self):
         panel.REPRESS_S = 1.0
