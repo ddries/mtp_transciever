@@ -30,7 +30,7 @@ between runs: choose the mode and this box's role. `--usb /some/folder` uses ano
 |---|---|---|
 | `qm` Quick Mode | point to point, one file | channel 74, 250 kbps, PA min (10 mW e.i.r.p.) |
 | `sri` Short Range Individual | same as QM | same as QM: channel 74, 250 kbps, PA min (2 Mbps was tried 27-Nov, reverted 3-Dec) |
-| `mrm` Mid Range Multiple | same as QM for now | same as QM: the 10 mW fixed-channel fallback. Frequency hopping at 20 dBm (the plan, D-R6) is not written yet |
+| `mrm` Mid Range Multiple | same as QM for now | channel 68 (2468 MHz), 250 kbps, PA min: the 10 mW fixed-channel fallback. Frequency hopping at 20 dBm (the plan, D-R6) is not written yet |
 | `nm` Network Mode | NMP-1: broadcast, relay, repair by HAVE bitmaps | NMP-1: channel 79, 1 Mbps, no auto-ACK; PA min |
 
 To add or change a mode, edit its file in `mtp/modes/`; shared code stays in `mtp/`.

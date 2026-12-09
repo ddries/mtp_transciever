@@ -2,7 +2,7 @@
     "mode": "mrm",
     "usb_device": "/mnt/usb",
     "address": "TeamC",
-    "channel": 74,
+    "channel": 68,
     "data_rate": "250k",
     "pa_level": "min",
     "compression": true,
