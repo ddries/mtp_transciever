@@ -181,11 +181,11 @@ class Panel:
                 self.status.on()
                 self.say(f"main.py ended {how} after {took:.1f} s: OK (status LED on)")
             elif self.stopping:
-                # STOP pressed: QM/SRI/MRM do not catch Ctrl+C, so main.py prints a KeyboardInterrupt traceback
-                # and exits with -2. The user ended it: not an error. NM catches it and returns 0 (OK above).
+                # STOP pressed and nothing was saved: a TX stopped mid-file, or an RX that got nothing
+                # decodable. The user ended it: not an error. An RX that saved a partial file and NM
+                # return 0 (OK above).
                 self.status.blink(1.0, 1.0)
-                self.say(f"main.py stopped by STOP after {took:.1f} s (code {rc}; a KeyboardInterrupt traceback "
-                         f"above is Python's normal reaction to Ctrl+C, not a crash): nothing more was saved "
+                self.say(f"main.py stopped by STOP after {took:.1f} s (code {rc}): no file saved by this box "
                          f"(status LED slow blink)")
             else:
                 self.status.blink(0.1, 0.1)

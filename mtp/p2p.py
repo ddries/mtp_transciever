@@ -2,6 +2,7 @@
 writes output.txt. Enhanced ShockBurst with hardware ACK; see README.md for the packet format."""
 
 import os
+import signal
 import struct
 import time
 import zlib
@@ -10,18 +11,20 @@ from pathlib import Path
 from pyrf24 import (RF24, RF24_PA_MIN, RF24_PA_LOW, RF24_PA_HIGH, RF24_PA_MAX,
                     RF24_250KBPS, RF24_1MBPS, RF24_2MBPS)
 
-from .codec import encode_payload, save_payload
+from .codec import encode_payload, save_partial, save_payload
 from .hardware import CE_PIN, CSN_PIN, DEFAULT_SPI_HZ, LEGAL_FIXED_CHANNEL_PA, MAX_CHANNEL
 from .logger import log
 from .usb import output_path, read_file_from_usb
 
 # Timing. The radio ACKs each packet in hardware (15 retries, 1.5 ms apart); on top of that the
 # transmitter keeps trying one packet until SEND_TIMEOUT_S, so a person walking between the boxes
-# does not end the transfer. The receiver gives up after RECEIVE_TIMEOUT_S without a valid packet
-# (longer than SEND_TIMEOUT_S, so it never quits first), and after the last packet it keeps
-# listening for LINGER_S so the hardware can ACK a retransmission of it.
-SEND_TIMEOUT_S = 30.0
-RECEIVE_TIMEOUT_S = 35.0
+# or a jamming "attack" does not end the transfer. The receiver gives up after RECEIVE_TIMEOUT_S
+# without a valid packet (longer than SEND_TIMEOUT_S, so it never quits first), and after the last
+# packet it keeps listening for LINGER_S so the hardware can ACK a retransmission of it.
+# Both are longer than a 2-minute competition round: in a round only STOP ends a transfer. (They
+# were 30 / 35 s: a 35 s attack ended the round with no file.)
+SEND_TIMEOUT_S = 150.0
+RECEIVE_TIMEOUT_S = 160.0
 LINGER_S = 0.5
 
 PA_LEVELS = {"min": RF24_PA_MIN, "low": RF24_PA_LOW, "high": RF24_PA_HIGH, "max": RF24_PA_MAX}
@@ -75,15 +78,20 @@ def send_file(radio: RF24, file: Path, compression: bool = True) -> bool:
     radio.stop_listening()
 
     start = time.monotonic()
-    for n in range(total):
-        left = total - 1 - n
-        chunk = data[n * CHUNK_SIZE:(n + 1) * CHUNK_SIZE]
-        if not send_packet(radio, HEADER.pack(flag | left) + chunk):
-            if n == 0:
-                log("Receiver did not answer")
-            else:
-                log(f"Failed sending packet with {left} packets left")
-            return False
+    n = 0
+    try:
+        for n in range(total):
+            left = total - 1 - n
+            chunk = data[n * CHUNK_SIZE:(n + 1) * CHUNK_SIZE]
+            if not send_packet(radio, HEADER.pack(flag | left) + chunk):
+                if n == 0:
+                    log("Receiver did not answer")
+                else:
+                    log(f"Failed sending packet with {left} packets left")
+                return False
+    except KeyboardInterrupt:
+        log(f"Stopped by STOP after {n} of {total} packets ({time.monotonic() - start:.2f}s)")
+        return False
 
     elapsed = time.monotonic() - start
     encoding = "zlib" if compressed else "raw"
@@ -95,9 +103,40 @@ def receive_file(radio: RF24, file: Path) -> bool:
     radio.start_listening()
     log("Waiting for transmitter...")
 
+    state = {"expected": None, "compressed": False, "data": bytearray()}
+    try:
+        return _receive(radio, file, state)
+    except KeyboardInterrupt:
+        # STOP before the last packet: hand in what we have. Only the first continuous range of
+        # correct lines counts, and the received bytes are exactly that range.
+        radio.stop_listening()
+        missing = "?" if state["expected"] is None else state["expected"] + 1
+        log(f"Stopped by STOP with {missing} packets missing")
+        return _save_prefix(file, state)
+
+
+def _save_prefix(file: Path, state: dict) -> bool:
+    """Save the decodable prefix of an unfinished transfer; True if anything was written."""
+    if state["expected"] is None:
+        log("Nothing received, no file written")
+        return False
+    try:
+        size = save_partial(file, state["data"], state["compressed"])
+    except OSError as error:
+        log(f"Failed to save the partial file: {error}")
+        return False
+    if not size:
+        log("Nothing decodable received, no file written")
+        return False
+    os.sync()
+    log(f"Saved {size} bytes to {file} (PARTIAL: the transfer did not finish)")
+    return True
+
+
+def _receive(radio: RF24, file: Path, state: dict) -> bool:
     expected = None
     compressed = False
-    data = bytearray()
+    data = state["data"]
     last_valid = 0.0
     while expected is None or expected >= 0:
         if not radio.available():
@@ -107,7 +146,7 @@ def receive_file(radio: RF24, file: Path) -> bool:
                 log(f"No valid packet for {RECEIVE_TIMEOUT_S:.0f} s with {expected + 1} packets "
                     "missing, giving up")
                 radio.stop_listening()
-                return False
+                return _save_prefix(file, state)
             continue
 
         packet = radio.read(radio.get_dynamic_payload_size())
@@ -120,6 +159,9 @@ def receive_file(radio: RF24, file: Path) -> bool:
             log(f"Receiving {left + 1} packets")
             expected = left
             compressed = bool(header & ZLIB_FLAG)
+            state["compressed"] = compressed
+        # A transmitter that starts over sends the same stream again: its packets read as
+        # unexpected until it is back where we are, then the transfer just continues.
 
         # The ACK of the previous packet was lost and the TX sent it again
         if left == expected + 1:
@@ -134,6 +176,7 @@ def receive_file(radio: RF24, file: Path) -> bool:
 
         data += packet[HEADER.size:]
         expected -= 1
+        state["expected"] = expected
         last_valid = time.monotonic()
 
     # If the ACK of the last packet was lost the transmitter sends it again: stay in RX mode for a
@@ -160,6 +203,11 @@ def run(config: dict, profile: dict, name: str) -> bool:
     if not usb_device:
         log("USB device is required in config.json")
         return False
+
+    # STOP from the panel is SIGINT (SIGTERM 30 s later): both must reach the save code as
+    # KeyboardInterrupt, also when the process was started with SIGINT ignored (nohup ... &).
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
     tx_rx_mode = config.get("tx_rx_mode", "")
     if tx_rx_mode not in ("tx", "rx"):

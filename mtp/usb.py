@@ -29,9 +29,11 @@ def read_file_from_usb(dev: str) -> Path | None:
     if not files:
         return None
 
-    # The file to send is a .txt; with several, take the largest
+    # The file to send is a .txt; with several, take the largest. Our own output.txt from an earlier
+    # round is skipped while another .txt is there (a stick reused as RX, then as TX).
     txt = [entry for entry in files if entry.suffix.lower() == ".txt"]
-    if txt:
-        return max(txt, key=lambda entry: entry.stat().st_size)
+    fresh = [entry for entry in txt if entry.name.lower() != DEFAULT_OUTPUT]
+    if fresh or txt:
+        return max(fresh or txt, key=lambda entry: entry.stat().st_size)
 
     return files[0]

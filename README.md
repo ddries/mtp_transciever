@@ -75,12 +75,19 @@ Each packet still carries up to 28 data bytes after a four-byte big-endian
 header. Bit 31 is set in every packet of a compressed transfer. The low 31
 bits count the packets remaining after this one.
 
-Timing (`mtp/p2p.py`, QM/SRI/MRM): the transmitter keeps retrying one packet for up to 30 s
-(`SEND_TIMEOUT_S`) before it gives up, so a person walking between the boxes does
-not end the transfer. Once a transfer has started, the receiver gives up after
-35 s without a valid packet (`RECEIVE_TIMEOUT_S`) instead of waiting forever. After
-the last packet it keeps listening for 0.5 s, so a retransmitted last packet is
-still ACKed.
+Timing (`mtp/p2p.py`, QM/SRI/MRM): the transmitter keeps retrying one packet for up to 150 s
+(`SEND_TIMEOUT_S`) before it gives up, so a person walking between the boxes or a jamming
+"attack" does not end the transfer: inside a 2-minute round only STOP ends it. Once a
+transfer has started, the receiver gives up after 160 s without a valid packet
+(`RECEIVE_TIMEOUT_S`) instead of waiting forever. After the last packet it keeps
+listening for 0.5 s, so a retransmitted last packet is still ACKed.
+
+STOP (Ctrl+C or SIGTERM, i.e. the panel's STOP) or a receiver that gives up before the
+last packet: the receiver saves the part of the file that decodes so far (log line
+`Saved N bytes to ... (PARTIAL: ...)`), because the judges count the first continuous run of
+correct lines. Nothing decodable: no file is written and an existing one stays. A complete
+file that fails its check is still rejected. The transmitter skips an `output.txt` left on
+its stick by an earlier round while another `.txt` is there.
 
 ## Bench test with the SP4 breakout (Raspberry Pi 3 A+)
 
@@ -123,7 +130,7 @@ $ sync; sudo umount /mnt/usb              # before pulling it out
 The transmitter sends the largest `.txt` at the top of `usb_device` (it skips `desktop.ini`, `~$` Office lock
 files and macOS `._` files). The receiver writes `output.txt` into `usb_device` and replaces one that is there.
 
-Start the receiver first (the transmitter waits up to 30 s for the first ACK).
+Start the receiver first (the transmitter waits up to 150 s for the first ACK).
 Run the tests with `discover -s tests -t .` as above, or one file: `python -m unittest tests/test_nmp.py`.
 
 ## Competition day: serial console, stick, WiFi off

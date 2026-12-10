@@ -24,6 +24,13 @@ class ReadFileFromUsb(unittest.TestCase):
         root = self.stick({"a.txt": 10, "b.TXT": 500, "c.txt": 20, "notes.docx": 9999})
         self.assertEqual(read_file_from_usb(str(root)).name, "b.TXT")
 
+    def test_old_output_txt_is_not_sent(self):
+        # The stick was RX last round (output.txt, 1 MB) and now holds the new, smaller file
+        root = self.stick({"output.txt": 1_000_000, "round2.txt": 500_000})
+        self.assertEqual(read_file_from_usb(str(root)).name, "round2.txt")
+        only = self.stick({"OUTPUT.TXT": 10})
+        self.assertEqual(read_file_from_usb(str(only)).name, "OUTPUT.TXT")
+
     def test_no_txt_falls_back_to_first_file(self):
         root = self.stick({"b.bin": 1, "a.bin": 2})
         self.assertEqual(read_file_from_usb(str(root)).name, "a.bin")

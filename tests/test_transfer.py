@@ -19,6 +19,9 @@ for name in ("RF24_PA_MIN", "RF24_PA_LOW", "RF24_PA_HIGH", "RF24_PA_MAX",
 with patch.dict(sys.modules, {"pyrf24": driver}):
     from mtp import p2p as radio
 
+# The real limits, read before setUp patches them short
+REAL_SEND_TIMEOUT_S, REAL_RECEIVE_TIMEOUT_S = radio.SEND_TIMEOUT_S, radio.RECEIVE_TIMEOUT_S
+
 
 class PacketRadio:
     def __init__(self):
@@ -124,9 +127,11 @@ class TransferTests(unittest.TestCase):
         packets[5] = bytes(damaged)
         self.link.packets = deque(packets)
         start = time.monotonic()
-        self.assertFalse(radio.receive_file(self.link, self.output))
+        # It gives up, and hands in what decoded before the damaged packet
+        self.assertTrue(radio.receive_file(self.link, self.output))
         self.assertLess(time.monotonic() - start, 2)
-        self.assertFalse(self.output.exists())
+        got = self.output.read_bytes()
+        self.assertTrue(got and data.startswith(got))
 
     def test_transmitter_gives_up_at_deadline(self):
         class Silent(PacketRadio):
@@ -199,6 +204,70 @@ class TransferTests(unittest.TestCase):
                 self.assertFalse(radio.receive_file(self.link, self.output))
                 self.assertEqual(self.output.read_bytes(), b"previous file")
                 self.assertEqual(list(self.output.parent.iterdir()), [self.output])
+
+    def lines(self, count=4000):
+        return b"".join(b"line %05d of the competition file, equal length\r\n" % i for i in range(count))
+
+    def stop_after(self, count):
+        """A link whose receiver sees STOP (Ctrl+C) once `count` packets have been read."""
+        link, packets = self.link, list(self.link.packets)
+
+        class Stopping(PacketRadio):
+            def available(self):
+                if not self.packets:
+                    raise KeyboardInterrupt
+                return True
+        stopping = Stopping()
+        stopping.packets = deque(packets[:count])
+        return stopping, packets
+
+    def test_stop_saves_the_received_prefix(self):
+        # STOP before the last packet: the decodable prefix is handed in (it used to be nothing)
+        data = self.lines()
+        self.send(data)
+        link, packets = self.stop_after(len(self.link.packets) // 2)
+        self.assertGreater(len(packets), 20)
+        self.assertTrue(radio.receive_file(link, self.output))
+        got = self.output.read_bytes()
+        self.assertGreater(len(got), 0)
+        self.assertTrue(data.startswith(got))
+        self.assertGreater(got.count(b"\n"), 100)
+
+    def test_stop_saves_raw_prefix(self):
+        data = self.lines(200)
+        self.send(data, compression=False)
+        link, _ = self.stop_after(10)
+        self.assertTrue(radio.receive_file(link, self.output))
+        self.assertEqual(self.output.read_bytes(), data[:10 * 28])
+
+    def test_stop_before_any_packet_writes_nothing(self):
+        self.output.write_bytes(b"previous file")
+        link, _ = self.stop_after(0)
+        self.assertFalse(radio.receive_file(link, self.output))
+        self.assertEqual(self.output.read_bytes(), b"previous file")
+
+    def test_receiver_that_gives_up_keeps_the_prefix(self):
+        data = self.lines(2000)
+        self.send(data)
+        packets = list(self.link.packets)
+        self.link.packets = deque(packets[:len(packets) // 2])
+        self.assertTrue(radio.receive_file(self.link, self.output))
+        self.assertTrue(data.startswith(self.output.read_bytes()))
+        self.assertGreater(len(self.output.read_bytes()), 0)
+
+    def test_receiver_follows_a_restarted_transmitter(self):
+        # Holds on the old code too: kept as a regression check (GO pressed again on the TX)
+        data = self.lines(500)
+        self.send(data)
+        packets = list(self.link.packets)
+        # 7 packets, then the transmitter starts over and sends the whole file
+        self.link.packets = deque(packets[:7] + packets)
+        self.receive(data)
+
+    def test_timeouts_outlast_a_round(self):
+        # Only STOP may end a transfer inside a 2-minute round, even under a long attack
+        self.assertGreater(REAL_SEND_TIMEOUT_S, 120)
+        self.assertGreater(REAL_RECEIVE_TIMEOUT_S, REAL_SEND_TIMEOUT_S)
 
     def test_inconsistent_encoding_rejected(self):
         self.link.packets.extend([struct.pack(">I", (1 << 31) | 1) + bytes(28),

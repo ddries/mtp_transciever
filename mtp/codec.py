@@ -38,3 +38,32 @@ def save_payload(file: Path, payload: bytearray, compressed: bool) -> int:
             os.fsync(output.fileno())  # the data is on the stick before the rename makes it visible
         pending.replace(file)
     return size
+
+
+def decode_prefix(payload: bytes | bytearray, compressed: bool) -> bytes:
+    """What a cut-off transfer still holds: the bytes a zlib stream decodes to before it ends,
+    breaks or runs out. The judges count the first continuous run of correct lines, so a
+    prefix scores where nothing scores zero."""
+    if not compressed:
+        return bytes(payload)
+    decoder = zlib.decompressobj()
+    out = bytearray()
+    view = memoryview(payload)
+    try:
+        # Small steps: a zlib error discards only the output of the step that raised it
+        for offset in range(0, len(view), 256):
+            out += decoder.decompress(view[offset:offset + 256])
+            if decoder.eof:
+                break
+    except zlib.error:
+        pass
+    return bytes(out)
+
+
+def save_partial(file: Path, payload: bytes | bytearray, compressed: bool) -> int:
+    """Save the decodable prefix of an unfinished transfer (temp, fsync, rename like save_payload).
+    Nothing decodable: nothing written, an existing file stays. Returns the bytes written."""
+    data = decode_prefix(payload, compressed)
+    if not data:
+        return 0
+    return save_payload(file, bytearray(data), compressed=False)
