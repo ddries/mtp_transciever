@@ -30,7 +30,7 @@ between runs: choose the mode and this box's role. `--usb /some/folder` uses ano
 |---|---|---|
 | `qm` Quick Mode | point to point, one file | channel 74, 250 kbps, PA min (10 mW e.i.r.p.) |
 | `sri` Short Range Individual | same as QM | same as QM: channel 74, 250 kbps, PA min (2 Mbps was tried 27-Nov, reverted 3-Dec) |
-| `mrm` Mid Range Multiple | same as QM for now | channel 68 (2468 MHz), 250 kbps, PA min: the 10 mW fixed-channel fallback. Frequency hopping at 20 dBm (the plan, D-R6) is not written yet |
+| `mrm` Mid Range Multiple | same as QM for now | channel 68 (2468 MHz), 250 kbps, PA low since 11-Dec-26 (fixed channel; may exceed 10 mW e.i.r.p., SP4 PA gain unmeasured). Frequency hopping at 20 dBm (the plan, D-R6) is not written yet |
 | `nm` Network Mode | NMP-1: broadcast, relay, repair by HAVE bitmaps | NMP-1: channel 79, 1 Mbps, no auto-ACK; PA min |
 
 To add or change a mode, edit its file in `mtp/modes/`; shared code stays in `mtp/`.
@@ -53,7 +53,7 @@ Install the libraries (`python -m pip install -r requirements.txt`). Settings ar
 | `address` | QM/SRI/MRM: the 5-character link address, the same on both boxes (NM has its own). `TeamC`, not pyrf24's example `1Node`, which other teams may use too |
 | `compression` | `true` (default) or `false`, a JSON boolean |
 | `spi_hz` | SPI clock, default 4000000 (pyrf24's own 10 MHz is too fast for jumper wires) |
-| `channel`, `data_rate`, `pa_level` | The radio profile, in the mode files (QM/SRI/MRM; NM takes only `pa_level`). Channel 0-83, `250k`/`1m`/`2m`, `min`/`low`/`high`/`max`. With the SP4 only `min` stays under 10 mW e.i.r.p. on a fixed channel; the others are for a pigtail into an attenuator only. Both boxes must match |
+| `channel`, `data_rate`, `pa_level` | The radio profile, in the mode files (QM/SRI/MRM; NM takes only `pa_level`). Channel 0-83, `250k`/`1m`/`2m`, `min`/`low`/`high`/`max`. With the SP4 only `min` stays under 10 mW e.i.r.p. on a fixed channel; the others are for a pigtail into an attenuator only, except MRM, which runs `low` since 11-Dec-26 (Santiago; e.i.r.p. may exceed 10 mW, SP4 PA gain unmeasured). Both boxes must match |
 
 In RX mode the received file is saved under the course's name (Carles, 10-Dec-26): the round's file
 name with `TX` → `RX`, e.g. `MTP-F26-SRI-C-TX.txt` → `MTP-F26-SRI-C-RX.txt`. If the receiver's stick

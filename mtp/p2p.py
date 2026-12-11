@@ -229,8 +229,8 @@ def run(config: dict, profile: dict, name: str) -> bool:
         log(f"pa_level must be one of {', '.join(PA_LEVELS)}")
         return False
     if pa_level != LEGAL_FIXED_CHANNEL_PA:
-        log(f"WARNING: pa_level {pa_level} is over 10 mW e.i.r.p. with the SP4 on a fixed channel: "
-            "use it only into an attenuator")
+        log(f"NOTE: pa_level {pa_level} on a fixed channel: e.i.r.p. may exceed 10 mW "
+            "(SP4 PA gain not measured)")
 
     data_rate = settings["data_rate"]
     if data_rate not in DATA_RATES:

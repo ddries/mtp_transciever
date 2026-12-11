@@ -83,7 +83,8 @@ class Launcher(unittest.TestCase):
                 config = json.loads((main.CONFIGS / f"{mode}.json").read_text())
                 self.assertEqual(config["mode"], mode)
                 self.assertEqual(config["usb_device"], "/mnt/usb")
-                self.assertEqual(config["pa_level"], "min")      # 10 mW e.i.r.p. on a fixed channel
+                # MRM on PA low since 11-Dec-26 (Santiago); the others at 10 mW e.i.r.p.
+                self.assertEqual(config["pa_level"], "low" if mode == "mrm" else "min")
                 self.assertNotIn("tx_rx_mode", config)           # the role belongs to the box
         for mode, channel, rate in (("qm", 74, "250k"), ("sri", 74, "250k"), ("mrm", 68, "250k")):
             config = json.loads((main.CONFIGS / f"{mode}.json").read_text())
@@ -142,9 +143,10 @@ class PointToPointModes(unittest.TestCase):
 
     def test_profiles(self):
         # address, channel, pa_level, data_rate, spi_hz
-        for module, channel, rate in ((qm, 74, "250k"), (sri, 74, "250k"), (mrm, 68, "250k")):
+        for module, channel, pa, rate in ((qm, 74, "min", "250k"), (sri, 74, "min", "250k"),
+                                          (mrm, 68, "low", "250k")):
             with self.subTest(mode=module.__name__):
-                self.assertEqual(self.run_mode(module), ("1Node", channel, "min", rate, 4_000_000))
+                self.assertEqual(self.run_mode(module), ("1Node", channel, pa, rate, 4_000_000))
 
     def test_receiver_writes_the_named_file(self):
         stick = Path(self.enterContext(tempfile.TemporaryDirectory()))

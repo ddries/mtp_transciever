@@ -12,6 +12,6 @@ MAX_CHANNEL = 83            # 2400 + 83 MHz; higher channels leave the 2400-2483
 # The SP4 has a PA after the nRF24 (~+20 dB, to be measured in T0). On one fixed channel the
 # legal limit is 10 mW e.i.r.p. (CNAF UN-85 b), so over the air only "min" (-18 dBm chip) is
 # allowed. 20 dBm needs frequency hopping with listen-before-talk (UN-85 a, D-R6). The other
-# levels are for a pigtail into an attenuator only.
+# levels are for a pigtail into an attenuator only, except MRM on "low" (Santiago, 11-Dec-26).
 PA_NAMES = ("min", "low", "high", "max")
 LEGAL_FIXED_CHANNEL_PA = "min"

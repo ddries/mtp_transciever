@@ -4,7 +4,7 @@
     "address": "TeamC",
     "channel": 68,
     "data_rate": "250k",
-    "pa_level": "min",
+    "pa_level": "low",
     "compression": true,
     "spi_hz": 4000000
 }

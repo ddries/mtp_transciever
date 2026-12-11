@@ -5,15 +5,19 @@ The plan (D-R6) is adaptive frequency hopping with listen-before-talk at up to 2
 MRM runs on the legal 10 mW fixed-channel fallback, with ~+3 dB of margin at 260 m in the link
 budget: test the distance before relying on it. Channel 68 (2468 MHz) since 9-Dec-26 (Santiago);
 QM/SRI stay on 74. configs/mrm.json carries the same value and wins over this profile.
+
+PA low (chip -12 dBm) since 11-Dec-26 (Santiago), +6 dB over PA min: with the SP4's PA gain
+unmeasured (T0 never run) that is ~10.5-15.5 dBm e.i.r.p. by our 20-25 dB estimate, at or over
+the 10 mW fixed-channel cap. Not tested at distance on PA low.
 """
 
 from .. import p2p
 from ..logger import log
 from .qm import PROFILE as QM_PROFILE
 
-PROFILE = dict(QM_PROFILE, channel=68)
+PROFILE = dict(QM_PROFILE, channel=68, pa_level="low")
 
 
 def run(config: dict) -> bool:
-    log("MRM: fixed-channel 10 mW fallback (no frequency hopping yet)")
+    log("MRM: fixed channel, no frequency hopping")
     return p2p.run(config, PROFILE, "MRM")
