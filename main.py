@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> bool:
                         help="tx sends the stick's file (NM: source node); rx receives (NM: relay)")
     parser.add_argument("--usb", help="folder of the stick (default: usb_device in the mode's config)")
     parser.add_argument("--out", metavar="NAME",
-                        help="file name the receiver writes on the stick (default output.txt), e.g. test_sri.txt")
+                        help="file name the receiver writes on the stick (default: the course name, MTP-F26-<MODE>-C-RX.txt), e.g. test_sri.txt")
     parser.add_argument("--config", type=Path, help="per-box overrides (default: config.json if present)")
     parser.add_argument("--no-mount", action="store_true",
                         help="do not mount / unmount the stick (it is mounted by hand, or not under /mnt/usb)")

@@ -149,7 +149,7 @@ class PointToPointModes(unittest.TestCase):
     def test_receiver_writes_the_named_file(self):
         stick = Path(self.enterContext(tempfile.TemporaryDirectory()))
         config = {"usb_device": str(stick), "tx_rx_mode": "rx", "address": "1Node"}
-        for name, expected in ((None, "output.txt"), ("test_sri.txt", "test_sri.txt")):
+        for name, expected in ((None, "MTP-F26-SRI-C-RX.txt"), ("test_sri.txt", "test_sri.txt")):
             with self.subTest(name=name), patch.object(p2p, "setup_radio", return_value=Mock()), \
                     patch.object(p2p, "receive_file", return_value=True) as receive:
                 self.assertTrue(sri.run({**config, **({"output_name": name} if name else {})}))
@@ -184,13 +184,19 @@ class NetworkMode(unittest.TestCase):
         stick = self.stick()
         argv = nm.arguments({"usb_device": str(stick), "tx_rx_mode": "rx"})
         self.assertEqual(argv, ["--radio", "nrf24", "--ce", "22", "--csn", "0", "--pa", "min",
-                                "--spi-hz", "4000000", "--output", str(stick / "output.txt"), "--go"])
+                                "--spi-hz", "4000000", "--output", str(stick / "MTP-F26-NM-RX.txt"), "--go"])
 
     def test_nm_output_name(self):
         stick = self.stick()
         argv = nm.arguments({"usb_device": str(stick), "tx_rx_mode": "rx", "output_name": "test_nm.txt"})
         self.assertEqual(argv[argv.index("--output") + 1], str(stick / "test_nm.txt"))
         self.assertIsNone(nm.arguments({"usb_device": str(stick), "output_name": "../x.txt"}))
+
+    def test_nm_course_name_from_the_round_file(self):
+        stick = self.stick(**{"MTP-F26-NM-TX.txt": b"x" * 500})
+        argv = nm.arguments({"usb_device": str(stick), "tx_rx_mode": "tx"})
+        self.assertEqual(argv[argv.index("--output") + 1], str(stick / "MTP-F26-NM-RX.txt"))
+        self.assertEqual(argv[argv.index("--input") + 1], str(stick / "MTP-F26-NM-TX.txt"))
 
     def test_source_node_sends_the_stick_file(self):
         stick = self.stick(**{"desktop.ini": b"x", "nm.txt": b"hello"})

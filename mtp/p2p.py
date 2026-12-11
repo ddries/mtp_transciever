@@ -1,5 +1,5 @@
 """Point-to-point file transfer (QM, SRI, MRM): one transmitter reads the stick, one receiver
-writes output.txt. Enhanced ShockBurst with hardware ACK; see README.md for the packet format."""
+writes MTP-F26-<MODE>-C-RX.txt (usb.course_rx_name). Enhanced ShockBurst with hardware ACK; see README.md for the packet format."""
 
 import os
 import signal
@@ -254,10 +254,11 @@ def run(config: dict, profile: dict, name: str) -> bool:
             return False
         log(f"Successfully read file {file.name} ({file.stat().st_size} bytes)")
     else:
-        file = output_path(usb_device, config.get("output_name"))
+        file = output_path(usb_device, config.get("output_name"), name)
         if file is None:
             log("output_name must be a plain file name, e.g. test_sri.txt")
             return False
+        log(f"Received file will be saved as {file.name}")
 
     radio = setup_radio(address, channel, pa_level, data_rate, spi_hz)
     if not radio:

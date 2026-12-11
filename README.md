@@ -20,7 +20,7 @@ between runs: choose the mode and this box's role. `--usb /some/folder` uses ano
 | `configs/qm.json`, `sri.json`, `mrm.json`, `nm.json` | Settings of each mode (stick folder, address, radio) |
 | `mtp/hardware.py` | How the breakout is wired (CE GPIO 22, CSN spidev0.0), SPI speed, legal PA level |
 | `mtp/usb.py` | Picks the file to send on the stick (largest `.txt`, skips Windows/macOS leftovers) |
-| `mtp/codec.py` | zlib stream out, checked inflate and safe save of `output.txt` |
+| `mtp/codec.py` | zlib stream out, checked inflate and safe save of the received file |
 | `mtp/p2p.py` | Point-to-point transfer with hardware ACK (QM, SRI, MRM) |
 | `mtp/modes/qm.py`, `sri.py`, `mrm.py` | One file per mode: its radio profile, then `p2p.run` |
 | `mtp/modes/nm/` | Network Mode, NMP-1, from `sofiavaleero/MTP-Protocol-NM` (its own README, in Spanish) |
@@ -55,8 +55,12 @@ Install the libraries (`python -m pip install -r requirements.txt`). Settings ar
 | `spi_hz` | SPI clock, default 4000000 (pyrf24's own 10 MHz is too fast for jumper wires) |
 | `channel`, `data_rate`, `pa_level` | The radio profile, in the mode files (QM/SRI/MRM; NM takes only `pa_level`). Channel 0-83, `250k`/`1m`/`2m`, `min`/`low`/`high`/`max`. With the SP4 only `min` stays under 10 mW e.i.r.p. on a fixed channel; the others are for a pigtail into an attenuator only. Both boxes must match |
 
-In RX mode the received file is saved as `output.txt` in the USB device. In NM every node writes
-`output.txt` at STOP (Ctrl+C or SIGTERM) if its copy is complete and its CRC-32 checks.
+In RX mode the received file is saved under the course's name (Carles, 10-Dec-26): the round's file
+name with `TX` → `RX`, e.g. `MTP-F26-SRI-C-TX.txt` → `MTP-F26-SRI-C-RX.txt`. If the receiver's stick
+holds the round's `MTP-F26-<MODE>-…-TX.txt`, that name is used with `-RX`; else
+`MTP-F26-<MODE>-C-RX.txt` (QM, SRI, MRM) or `MTP-F26-NM-RX.txt` (NM). `--out NAME` / `output_name`
+override it (`mtp/usb.py` `course_rx_name`). In NM every node, the source too, writes
+`MTP-F26-NM-RX.txt` at STOP (Ctrl+C or SIGTERM) if its copy is complete and its CRC-32 checks.
 
 The transmitter compresses the original file bytes with zlib by default. When
 that does not make the data smaller (random or already-compressed files, tiny or
@@ -86,7 +90,7 @@ STOP (Ctrl+C or SIGTERM, i.e. the panel's STOP) or a receiver that gives up befo
 last packet: the receiver saves the part of the file that decodes so far (log line
 `Saved N bytes to ... (PARTIAL: ...)`), because the judges count the first continuous run of
 correct lines. Nothing decodable: no file is written and an existing one stays. A complete
-file that fails its check is still rejected. The transmitter skips an `output.txt` left on
+file that fails its check is still rejected. The transmitter skips an `output.txt` or `…-RX.txt` left on
 its stick by an earlier round while another `.txt` is there.
 
 ## Bench test with the SP4 breakout (Raspberry Pi 3 A+)
@@ -128,7 +132,7 @@ $ sync; sudo umount /mnt/usb              # before pulling it out
 ```
 
 The transmitter sends the largest `.txt` at the top of `usb_device` (it skips `desktop.ini`, `~$` Office lock
-files and macOS `._` files). The receiver writes `output.txt` into `usb_device` and replaces one that is there.
+files and macOS `._` files). The receiver writes `MTP-F26-<MODE>-C-RX.txt` (see above) into `usb_device` and replaces one that is there.
 
 Start the receiver first (the transmitter waits up to 150 s for the first ACK).
 Run the tests with `discover -s tests -t .` as above, or one file: `python -m unittest tests/test_nmp.py`.

@@ -1,7 +1,7 @@
 """Network Mode: NMP-1 (Sofia's code in nmp.py / radio.py / main.py, see README.md here).
 
 Every node runs the same program; the source node ("tx_rx_mode": "tx") loads the stick's file,
-the others start empty. GO at start, STOP with Ctrl+C or SIGTERM: STOP writes output.txt to the
+the others start empty. GO at start, STOP with Ctrl+C or SIGTERM: STOP writes MTP-F26-NM-RX.txt to the
 stick if the copy is complete and its CRC-32 checks. NMP-1 fixes the radio profile (channel 79,
 1 Mbps, no auto-ACK); only the PA level comes from config.json, and on one fixed channel the SP4
 is legal only at "min" (10 mW e.i.r.p.).
@@ -27,10 +27,11 @@ def arguments(config: dict) -> list[str] | None:
     if pa_level != LEGAL_FIXED_CHANNEL_PA:
         log(f"WARNING: NM pa_level {pa_level} is over 10 mW e.i.r.p. on its fixed channel")
 
-    output = output_path(usb_device, config.get("output_name"))
+    output = output_path(usb_device, config.get("output_name"), "NM")
     if output is None:
         log("output_name must be a plain file name, e.g. test_nm.txt")
         return None
+    log(f"NM: a complete copy will be saved as {output.name} at STOP")
 
     argv = ["--radio", "nrf24", "--ce", str(CE_PIN), "--csn", str(CSN_PIN), "--pa", pa_level,
             "--spi-hz", str(config.get("spi_hz", DEFAULT_SPI_HZ)),
